@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/wordchain/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="description" content="낱말대장 - 끝말잇기와 초성 퀴즈로 겨루는 낱말 게임 (사전: 국립국어원 우리말샘)">
+  <meta name="theme-color" content="#3F2A9A">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="낱말대장">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>낱말대장</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; height: 100%; background: #0D0F38; overscroll-behavior: none; }
+    /* 로딩 화면: 미드저니 배경 그림(art/bg_title.jpg) + 마스코트 + 진행 막대 + 돌아가는 도움말 */
+    #sc-loading { position: fixed; inset: 0; z-index: 10; transition: opacity .4s; overflow: hidden;
+      font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; color: #fff;
+      background: #0D0F38 url(art/bg_title.jpg) center / cover no-repeat; }
+    #sc-loading::before { content: ""; position: absolute; inset: 0;
+      background: url(art/bg_title.jpg) center top / cover no-repeat; filter: blur(28px) brightness(.45); transform: scale(1.1); }
+    #sc-loading .stage { position: relative; height: 100%; max-width: 480px; margin: 0 auto;
+      background: url(art/bg_title.jpg) center top / cover no-repeat; box-shadow: 0 0 40px rgba(0,0,0,.6);
+      display: flex; flex-direction: column; align-items: center; }
+    #sc-loading .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(rgba(13,15,56,0) 40%, rgba(13,15,56,.55) 72%, rgba(13,15,56,.9)); }
+    #sc-loading .top { position: relative; z-index: 1; margin-top: max(26vh, 150px); display: flex; flex-direction: column; align-items: center; }
+    #sc-loading .mascot { width: 132px; height: 132px; animation: sc-bob 1.6s ease-in-out infinite;
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,.55)); }
+    #sc-loading .title { margin-top: 6px; font-size: 46px; font-weight: 900; letter-spacing: 3px;
+      background: linear-gradient(#FFE27A, #FFC93C 45%, #FF8A2A); -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 3px 0 #3a1f86) drop-shadow(0 6px 14px rgba(0,0,0,.5)); }
+    #sc-loading .sub { margin-top: 2px; color: #E0D8FF; font-size: 13px; letter-spacing: 6px; font-weight: 700; }
+    #sc-loading .bottom { position: relative; z-index: 1; width: 100%; margin-top: auto; padding: 24px 0 max(6vh, 18px); display: flex; flex-direction: column; align-items: center; }
+    #sc-loading .msg { font-size: 16px; font-weight: 800; color: #FFE9A8; }
+    #sc-loading .bar { width: 64%; max-width: 280px; height: 12px; margin-top: 12px; border-radius: 8px; overflow: hidden;
+      background: rgba(255,255,255,.14); box-shadow: inset 0 1px 3px rgba(0,0,0,.45); }
+    #sc-loading .bar i { display: block; height: 100%; width: 38%; border-radius: 8px;
+      background: linear-gradient(90deg, #FFC93C, #FF8A2A); box-shadow: 0 0 12px #FFB13C; animation: sc-run 1.3s ease-in-out infinite; }
+    #sc-loading .tip { margin-top: 16px; width: 82%; max-width: 360px; min-height: 40px; text-align: center; font-size: 13.5px; line-height: 1.5;
+      color: #D9D2FF; transition: opacity .35s; }
+    #sc-loading .src { margin-top: 14px; font-size: 11px; color: rgba(224,216,255,.65); }
+    @keyframes sc-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-12px) rotate(3deg); } }
+    @keyframes sc-run { 0% { transform: translateX(-110%); } 100% { transform: translateX(270%); } }
+  </style>
+</head>
+<body>
+  <div id="sc-loading">
+    <div class="stage">
+      <div class="top">
+        <img class="mascot" src="art/mascot.png" alt="">
+        <div class="title">낱말대장</div>
+        <div class="sub">WORD CHAIN</div>
+      </div>
+      <div class="bottom">
+        <div class="msg">사전을 펼치는 중…</div>
+        <div class="bar"><i></i></div>
+        <div class="tip" id="sc-tip"></div>
+        <div class="src">사전: 국립국어원 우리말샘 (CC BY-SA 2.0 KR)</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var tips = [
+        '한방 단어는 다음 사람이 이을 단어가 하나도 없는 단어예요.',
+        '두음법칙이 적용돼요. "력"으로 끝나면 "역"으로 시작해도 돼요.',
+        '말풍선을 누르면 그 단어의 뜻풀이를 볼 수 있어요.',
+        '자유 규칙에서는 한방 단어로 상대를 쓰러뜨릴 수 있어요!',
+        '한 명이 탈락하면 다음 사람은 새 시작 단어로 이어 가요.',
+        '시작 단어 바로 다음에는 한방 단어를 낼 수 없어요.',
+        '지옥 컴퓨터는 한방 기회를 절대 놓치지 않아요. 조심!',
+        '초성 퀴즈: ㄱㅊ 이면 기차, 김치, 고추… 같은 초성 낱말을 돌아가며 대요.',
+        '초성 퀴즈에서는 틀리게 써도 시간 안이면 다시 쓸 수 있어요.'
+      ];
+      var el = document.getElementById('sc-tip'), i = Math.floor(Math.random() * tips.length);
+      function show() { el.style.opacity = 0; setTimeout(function () { el.textContent = '💡 ' + tips[i++ % tips.length]; el.style.opacity = 1; }, 350); }
+      show();
+      var timer = setInterval(show, 3200);
+      window.addEventListener('flutter-first-frame', function () {
+        clearInterval(timer);
+        var box = document.getElementById('sc-loading');
+        if (box) { box.style.opacity = '0'; setTimeout(function () { box.remove(); }, 450); }
+      });
+    })();
+  </script>
+  <!-- 접속 카운터 (통계: VisitStats). GitHub Pages 주소에서 열렸을 때만 센다. -->
+  <script>
+    (function () {
+      try {
+        if (!/\.github\.io$/.test(location.hostname)) return;
+        var APP = 'wordchain';
+        var today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+        var isNew = false;
+        try {
+          var k = 'vc_day_' + APP;
+          if (localStorage.getItem(k) !== today) { localStorage.setItem(k, today); isNew = true; }
+        } catch (e) {}
+        var src = /; wv\)/.test(navigator.userAgent) ? 'apk' : 'web';
+        fetch('https://fderhgftwfsbaumlkxxe.supabase.co/rest/v1/rpc/track_visit', {
+          method: 'POST', keepalive: true,
+          headers: { 'apikey': 'sb_publishable_CegmHgYuVKWcXKoV54fiKg_ylq3F2xL', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_app: APP, p_src: src, p_new: isNew })
+        }).catch(function () {});
+      } catch (e) {}
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
